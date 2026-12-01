@@ -1,7 +1,7 @@
 import * as monaco from '/.workshop/host/node_modules/workshop-monaco/esm/vs/editor/editor.main.js';
 import Worker from '/.workshop/host/node_modules/workshop-monaco/esm/vs/editor/editor.worker.js?worker';
 import JSONWorker from '/.workshop/host/node_modules/workshop-monaco/esm/vs/language/json/json.worker.js?worker';
-import { diagnose, sample } from './check.mjs';
+import { diagnose, fixTimeout, sample } from './check.mjs';
 
 self.MonacoEnvironment = { getWorker: (_, label) => label === 'json' ? new JSONWorker() : new Worker() };
 const baseline = JSON.stringify(sample, null, 2);
@@ -23,3 +23,38 @@ function check() {
 }
 model.onDidChangeContent(check);
 check();
+
+monaco.languages.registerCodeActionProvider('json', {
+	providedCondeActionKinds: ['quickfix'],
+	provideCodeActions(current) {
+		const update = current === model ? fixTimeout(current.getValue()) : null;
+		return {
+			actions: update === null ? [] : [{
+				title: 'Set timeout to 3000 ms', kind: 'quickfix', isPreferred: true,
+				edit: {
+					edits: [{
+						resource: current.uri,
+						versionId: current.getVersionId(),
+						textEdit: { range: current.getFullModelRange(), text: update },
+					}]
+				},
+			}],
+			dispose() { },
+		};
+	},
+});
+
+document.querySelector('#fix').addEventListener('click', () => {
+	editor.setPosition({ lineNumber: Math.min(3, model.getLineCount()), column: 1 });
+	editor.focus();
+	editor.trigger('release-preferences', 'editor.action.quickFix', null);
+});
+
+document.querySelector('#compare').addEventListener('click', () => {
+	if (!document.querySelector('#comparison').hidden) return;
+	document.querySelector('#comparison').hidden = false;
+	const diff = monaco.editor.createDiffEditor(document.querySelector('#diff'), {
+		readOnly: true, automaticLayout: true, renderSideBySide: true,
+	});
+	diff.setModel({ original: monaco.editor.createModel(baseline, 'json'), modified: model });
+});

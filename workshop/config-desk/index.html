@@ -9,6 +9,11 @@
 	<p>Check the release channel and request timeout before handing off a configuration.</p>
 	<p id="status" role="status"></p>
 	<div id="editor" aria-label="Release preferences editor"></div>
+	<div id="actions"><button id="fix">Open Quick Fix</button><button id="compare">Compare with input</button></div>
+	<section id="comparison" hidden>
+		<h2>Input and current version</h2>
+		<div id="diff"></div>
+	</section>
 </main>
 <script type="module" src="./app.mjs"></script>
 
